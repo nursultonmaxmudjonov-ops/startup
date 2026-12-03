@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from 'next';
+import Script from 'next/script';
 import './globals.css';
 import '@/src/styles/startup-suite.css';
 import AppProviders from '@/src/components/AppProviders';
@@ -48,11 +49,12 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="uz">
-      <head>
-        <script src="https://telegram.org/js/telegram-web-app.js" async></script>
-      </head>
-      <body>
+    <html lang="uz" suppressHydrationWarning>
+      <body suppressHydrationWarning>
+        <Script
+          src="https://telegram.org/js/telegram-web-app.js"
+          strategy="afterInteractive"
+        />
         <AppProviders>
           <PWARegister />
           <InstallPrompt />

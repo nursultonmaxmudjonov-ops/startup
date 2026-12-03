@@ -5,21 +5,34 @@ import { useEffect } from 'react';
 /**
  * PWA yuklanadigan ilova sifatida o'rnatish uchun kerakli:
  * - manifest.webmanifest + ikonlar (head'da link orqali)
- * - service worker (sw.js) ro'yxatdan o'tkazish
+ * - service worker (sw.js) ro'yxatdan o'tkazish (faqat productionda)
  * - o'rnatish promptini (Android/desktop Chrome/Edge) ushlash
  */
 export default function PWARegister() {
   useEffect(() => {
     if (typeof window === 'undefined') return;
 
-    // Service worker
-    if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('/sw.js').catch(() => { });
-    }
+    // In local development, unregister any active service worker & clear old caches so Turbopack chunks never go stale
+    const isLocalhost =
+      window.location.hostname === 'localhost' ||
+      window.location.hostname === '127.0.0.1';
 
-    // Safari iOS: joylashuvni aytib o'tamiz (versiya bilan yangilab turish uchun)
-    // NOT: oldin bu yerda `return` bor edi — u Chrome'da ham event listenerni o'rnatb qo'yar,
-    // shu tufayli ruxsat (install prompt) chiqmas edi. O'chirildi.
+    if ('serviceWorker' in navigator) {
+      if (process.env.NODE_ENV !== 'production' || isLocalhost) {
+        navigator.serviceWorker
+          .getRegistrations()
+          .then((regs) => Promise.all(regs.map((reg) => reg.unregister())))
+          .catch(() => {});
+        if ('caches' in window) {
+          caches
+            .keys()
+            .then((keys) => Promise.all(keys.map((key) => caches.delete(key))))
+            .catch(() => {});
+        }
+      } else {
+        navigator.serviceWorker.register('/sw.js').catch(() => {});
+      }
+    }
 
     // Desktop/Android "Install" prompti — A2HS (Add to Home Screen)
     // eslint-disable-next-line @typescript-eslint/no-explicit-any

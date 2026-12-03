@@ -1,11 +1,11 @@
 /* VANTEGE WEAR — PWA Service Worker */
-const CACHE = 'vantege-v1';
-const PRECACHE = ['/', '/offline', '/manifest.webmanifest'];
+const CACHE = 'vantege-v2';
+const PRECACHE = ['/offline', '/manifest.webmanifest'];
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
   event.waitUntil(
-    caches.open(CACHE).then((cache) => cache.addAll(PRECACHE))
+    caches.open(CACHE).then((cache) => cache.addAll(PRECACHE)).catch(() => {})
   );
 });
 
@@ -25,36 +25,33 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
 
   const url = new URL(request.url);
-  if (url.origin !== self.location.origin) return; // Supabase, Telegram va tashqi API'lar o'tib ketadi
+  if (url.origin !== self.location.origin) return;
 
-  // Navigatsiya: avval tarmoq, yo'q bo'lsa offline sahifa
+  // Never intercept Next.js chunks, HMR, or API endpoints so dev/prod updates are never stale
+  if (url.pathname.startsWith('/_next/') || url.pathname.startsWith('/api/')) {
+    return;
+  }
+
+  // Navigatsiya: network-first, offline fallback
   if (request.mode === 'navigate') {
     event.respondWith(
-      fetch(request)
-        .then((res) => {
-          const copy = res.clone();
-          caches.open(CACHE).then((cache) => cache.put('/', copy));
-          return res;
-        })
-        .catch(() =>
-          caches.match(request).then((hit) => hit || caches.match('/offline'))
-        )
+      fetch(request).catch(() =>
+        caches.match(request).then((hit) => hit || caches.match('/offline'))
+      )
     );
     return;
   }
 
-  // Statik fayllar: cache-first
+  // Static public assets: network-first with cache fallback
   event.respondWith(
-    caches.match(request).then(
-      (hit) =>
-        hit ||
-        fetch(request).then((res) => {
-          if (res.ok && res.type === 'basic') {
-            const copy = res.clone();
-            caches.open(CACHE).then((cache) => cache.put(request, copy));
-          }
-          return res;
-        })
-    )
+    fetch(request)
+      .then((res) => {
+        if (res.ok && res.type === 'basic') {
+          const copy = res.clone();
+          caches.open(CACHE).then((cache) => cache.put(request, copy));
+        }
+        return res;
+      })
+      .catch(() => caches.match(request))
   );
 });

@@ -11,6 +11,7 @@ import UserOrdersModal from '@/src/components/UserOrdersModal';
 import AccountSettingsModal from '@/src/components/AccountSettingsModal';
 import { LOOKS } from '@/src/data/looks';
 import { useAuth } from '@/src/context/AuthContext';
+import { usePreloaderActive } from '@/src/components/Preloader';
 
 interface ShellLayoutProps {
   children: React.ReactNode;
@@ -32,10 +33,12 @@ export default function ShellLayout({
   const [toastMsg, setToastMsg] = useState('');
   const [toastOn, setToastOn] = useState(false);
   const { user, openAuthModal } = useAuth();
+  const isPreloading = usePreloaderActive();
 
-  // Faqat bosh sahifada: agar ro'yxatdan o'tmagan bo'lsa telefon orqali ro'yxatdan o'tishni so'rash
+  // Prompt unauthenticated visitors on home after the preloader curtain finishes
   useEffect(() => {
-    if (activeSection !== 'stage') return;
+    if (activeSection !== 'stage' || isPreloading) return;
+
     const timer = window.setTimeout(() => {
       try {
         const saved = localStorage.getItem('vantegewear_user');
@@ -45,9 +48,10 @@ export default function ShellLayout({
       } catch {
         if (!user) openAuthModal('phone');
       }
-    }, 2100);
+    }, 500);
+
     return () => window.clearTimeout(timer);
-  }, [user, openAuthModal, activeSection]);
+  }, [user, openAuthModal, activeSection, isPreloading]);
 
   const bagBtnRef = useRef<HTMLButtonElement | null>(null);
   const toastTimerRef = useRef<number | null>(null);
